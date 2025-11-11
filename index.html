@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>World Route – Curved Itinerary Map</title>
+
+  <!-- Leaflet CSS -->
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    .scroll-spacer {
+      height: 80vh;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+        sans-serif;
+      color: #222;
+      background: #f7f4ef;
+    }
+
+    main {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 2rem 1.5rem 4rem;
+    }
+
+    h1 {
+      margin-bottom: 1rem;
+      font-size: 1.8rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .layout {
+      display: flex;
+      gap: 2rem;
+    }
+
+    /* Left: sticky map */
+    .map-wrapper {
+      position: sticky;
+      top: 100px;
+      flex: 0 0 45%;
+      height: calc(100vh - 120px);
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.18);
+      background: #e3e3e3;
+    }
+
+    #map {
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Right: itinerary list */
+    .itinerary {
+      flex: 0 0 55%;
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+      position: relative;
+    }
+
+    .trigger-line {
+      position: sticky;
+      top: 100px;
+      z-index: 5;
+      height: 0;
+      border-top: 3px dotted #d5a36a;
+      margin-bottom: 1.5rem;
+    }
+
+    .trigger-line-label {
+      position: absolute;
+      top: 92px;
+      left: 0;
+      font-size: 0.7rem;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: #c48a59;
+    }
+
+    .itinerary-item {
+      background: #fff;
+      border-radius: 12px;
+      padding: 1.25rem 1.5rem;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.08);
+      border-left: 4px solid transparent;
+      position: relative;
+    }
+
+    .itinerary-item::before {
+      content: "";
+      position: absolute;
+      left: -10px;
+      top: 18px;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 3px solid #f0d2a7;
+      background: #fff;
+    }
+
+    .itinerary-item.active {
+      border-left-color: #aa5432;
+    }
+
+    .itinerary-item.active::before {
+      background: #aa5432;
+      border-color: #aa5432;
+    }
+
+    .day-label {
+      font-size: 0.75rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: #a7875a;
+      margin-bottom: 0.25rem;
+    }
+
+    .title-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      align-items: baseline;
+      margin-bottom: 0.25rem;
+    }
+
+    .location-name {
+      font-weight: 700;
+    }
+
+    .country {
+      font-size: 0.9rem;
+      color: #666;
+    }
+
+    .item-description {
+      font-size: 0.9rem;
+      color: #444;
+      line-height: 1.4;
+      margin-top: 0.5rem;
+    }
+
+    @media (max-width: 900px) {
+      .layout {
+        flex-direction: column;
+      }
+      .map-wrapper {
+        position: relative;
+        height: 320px;
+        top: 0;
+        order: -1;
+      }
+      .trigger-line,
+      .trigger-line-label {
+        display: none;
+      }
+    }
+
+    .leaflet-tooltip-own {
+      background: transparent;
+      border: none;
+      box-shadow: none;
+      font-size: 0.8rem;
+      color: #333;
+    }
+  </style>
+</head>
+<body>
+<main>
+  <h1>World Route – USA → Asia → Europe → Africa → USA</h1>
+
+  <section class="layout">
+    <!-- LEFT: MAP -->
+    <div class="map-wrapper">
+      <div id="map"></div>
+    </div>
+
+    <!-- RIGHT: ITINERARY -->
+    <div class="itinerary">
+      <div class="trigger-line"></div>
+      <div class="trigger-line-label">CHANGE HAPPENS HERE</div>
+
+      <article class="itinerary-item active" id="stop-0">
+        <div class="day-label">LEG 1</div>
+        <div class="title-row">
+          <span class="location-name">New York</span>
+          <span class="country">USA – Departure</span>
+        </div>
+        <p class="item-description">
+          Begin your world journey from New York, USA.
+        </p>
+      </article>
+
+      <article class="itinerary-item" id="stop-1">
+        <div class="day-label">LEG 2</div>
+        <div class="title-row">
+          <span class="location-name">Dhaka</span>
+          <span class="country">Bangladesh</span>
+        </div>
+        <p class="item-description">
+          Fly across the Atlantic and the Middle East to arrive in Dhaka, a
+          vibrant and busy capital city.
+        </p>
+      </article>
+
+      <article class="itinerary-item" id="stop-2">
+        <div class="day-label">LEG 3</div>
+        <div class="title-row">
+          <span class="location-name">New Delhi</span>
+          <span class="country">India</span>
+        </div>
+        <p class="item-description">
+          Continue on to New Delhi, the political and cultural heart of India.
+        </p>
+      </article>
+
+      <article class="itinerary-item" id="stop-3">
+        <div class="day-label">LEG 4</div>
+        <div class="title-row">
+          <span class="location-name">Colombo</span>
+          <span class="country">Sri Lanka</span>
+        </div>
+        <p class="item-description">
+          Fly south over the Indian Ocean to Colombo on the lush island of
+          Sri Lanka.
+        </p>
+      </article>
+
+      <article class="itinerary-item" id="stop-4">
+        <div class="day-label">LEG 5</div>
+        <div class="title-row">
+          <span class="location-name">Moscow</span>
+          <span class="country">Russia</span>
+        </div>
+        <p class="item-description">
+          Head northwest to Moscow, crossing Central Asia toward Eastern
+          Europe.
+        </p>
+      </article>
+
+      <article class="itinerary-item" id="stop-5">
+        <div class="day-label">LEG 6</div>
+        <div class="title-row">
+          <span class="location-name">Kyiv</span>
+          <span class="country">Ukraine</span>
+        </div>
+        <p class="item-description">
+          Travel to Kyiv, passing over vast Russian and Eastern European
+          landscapes.
+        </p>
+      </article>
+
+      <article class="itinerary-item" id="stop-6">
+        <div class="day-label">LEG 7</div>
+        <div class="title-row">
+          <span class="location-name">Berlin</span>
+          <span class="country">Germany</span>
+        </div>
+        <p class="item-description">
+          Continue west to Berlin, a major hub of European history and
+          creativity.
+        </p>
+      </article>
+
+      <article class="itinerary-item" id="stop-7">
+        <div class="day-label">LEG 8</div>
+        <div class="title-row">
+          <span class="location-name">Paris</span>
+          <span class="country">France</span>
+        </div>
+        <p class="item-description">
+          Make a short hop to Paris, the City of Light, crossing Western
+          Europe.
+        </p>
+      </article>
+
+      <article class="itinerary-item" id="stop-8">
+        <div class="day-label">LEG 9</div>
+        <div class="title-row">
+          <span class="location-name">Cape Town</span>
+          <span class="country">South Africa</span>
+        </div>
+        <p class="item-description">
+          Fly south across the African continent to Cape Town, where mountains
+          meet the sea.
+        </p>
+      </article>
+
+      <article class="itinerary-item" id="stop-9">
+        <div class="day-label">LEG 10</div>
+        <div class="title-row">
+          <span class="location-name">New York</span>
+          <span class="country">USA – Return</span>
+        </div>
+        <p class="item-description">
+          Cross the South Atlantic and head back to New York, completing your
+          world loop.
+        </p>
+      </article>
+
+      <div class="scroll-spacer"></div>
+    </div>
+  </section>
+</main>
+
+<!-- Leaflet JS -->
+<script
+  src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+  integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+  crossorigin=""
+></script>
+
+<script>
+  // ========= 1. DATA – WORLD ROUTE =========
+  const stops = [
+    { id: "stop-0", name: "New York, USA",      coords: [40.7128, -74.0060] },
+    { id: "stop-1", name: "Dhaka, Bangladesh",  coords: [23.8103,  90.4125] },
+    { id: "stop-2", name: "New Delhi, India",   coords: [28.6139,  77.2090] },
+    { id: "stop-3", name: "Colombo, Sri Lanka", coords: [ 6.9271,  79.8612] },
+    { id: "stop-4", name: "Moscow, Russia",     coords: [55.7558,  37.6173] },
+    { id: "stop-5", name: "Kyiv, Ukraine",      coords: [50.4501,  30.5234] },
+    { id: "stop-6", name: "Berlin, Germany",    coords: [52.5200,  13.4050] },
+    { id: "stop-7", name: "Paris, France",      coords: [48.8566,   2.3522] },
+    { id: "stop-8", name: "Cape Town, S. Africa", coords: [-33.9249, 18.4241] },
+    { id: "stop-9", name: "New York, USA",      coords: [40.7128, -74.0060] }, // return
+  ];
+
+  // ========= 2. MAP INIT =========
+  const map = L.map("map", {
+    zoomControl: true,
+    scrollWheelZoom: false,
+  });
+
+  L.tileLayer(
+    "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
+    { attribution: "&copy; OpenStreetMap &copy; CARTO" }
+  ).addTo(map);
+
+  // ========= 3. CURVED SEGMENTS (QUADRATIC BEZIER) =========
+  // This gives a stronger, visual curve (more "arc" than the great-circle you had before)
+  function buildCurvedSegment(a, b, steps = 80, arcStrength = 0.35) {
+    // a, b are [lat, lng]
+    const lat1 = a[0], lng1 = a[1];
+    const lat2 = b[0], lng2 = b[1];
+
+    // Base vector
+    const dx = lng2 - lng1;
+    const dy = lat2 - lat1;
+    const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+
+    // Midpoint
+    const midLat = (lat1 + lat2) / 2;
+    const midLng = (lng1 + lng2) / 2;
+
+    // Perpendicular direction (to push the curve "out" more)
+    let perpX = -dy / dist;
+    let perpY = dx / dist;
+
+    // Control point = midpoint + perpendicular * arcStrength * distance
+    const height = dist * arcStrength;
+    const cpLat = midLat + perpY * height;
+    const cpLng = midLng + perpX * height;
+
+    const coords = [];
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const oneMinusT = 1 - t;
+
+      const lat =
+        oneMinusT * oneMinusT * lat1 +
+        2 * oneMinusT * t * cpLat +
+        t * t * lat2;
+
+      const lng =
+        oneMinusT * oneMinusT * lng1 +
+        2 * oneMinusT * t * cpLng +
+        t * t * lng2;
+
+      coords.push([lat, lng]);
+    }
+    return coords;
+  }
+
+  // Build all segments and one long route for fitBounds
+  let routeLatLngs = [];
+  const routeSegments = [];
+  for (let i = 0; i < stops.length - 1; i++) {
+    const seg = buildCurvedSegment(stops[i].coords, stops[i + 1].coords, 80, 0.4);
+    routeSegments.push(seg);
+    if (i === 0) {
+      routeLatLngs = routeLatLngs.concat(seg);
+    } else {
+      // avoid duplicating points where segments join
+      routeLatLngs = routeLatLngs.concat(seg.slice(1));
+    }
+  }
+
+  const bounds = L.latLngBounds(routeLatLngs);
+  map.fitBounds(bounds.pad(0.2));
+
+  const routeLine = L.polyline(routeLatLngs, {
+    color: "#555",
+    weight: 2,
+    smoothFactor: 1,
+  }).addTo(map);
+
+  // ========= 4. MARKERS + LABELS =========
+  const markers = [];
+  const activeColor = "#aa5432";
+  const inactiveColor = "#555";
+
+  stops.forEach((stop, index) => {
+    const marker = L.circleMarker(stop.coords, {
+      radius: 6,
+      color: index === 0 ? activeColor : inactiveColor,
+      fillColor: index === 0 ? activeColor : inactiveColor,
+      fillOpacity: 1,
+      weight: 2,
+    }).addTo(map);
+
+    marker.bindTooltip(stop.name, {
+      permanent: true,
+      direction: "right",
+      offset: [10, 0],
+      className: "leaflet-tooltip-own",
+    });
+
+    markers.push(marker);
+  });
+
+  // ========= 5. ARROWS ALONG EACH CURVED SEGMENT =========
+//   function addArrowOnSegment(points) {
+//     if (points.length < 2) return;
+
+//     const idx = Math.floor(points.length * 0.7);
+//     const p = points[idx];
+//     const q = points[Math.min(idx + 1, points.length - 1)];
+
+//     const dy = q[0] - p[0];
+//     const dx = q[1] - p[1];
+//     const angle = (Math.atan2(dy, dx) * 180) / Math.PI;
+
+//     const arrowIcon = L.divIcon({
+//       className: "",
+//       html: `
+//         <svg width="20" height="20" viewBox="0 0 18 22"
+//              style="transform: rotate(${angle}deg);">
+//           <path d="M18 11L0 21.3923L0 0.607695L18 11Z" fill="#545454" />
+//         </svg>`,
+//       iconSize: [20, 20],
+//       iconAnchor: [10, 10],
+//     });
+
+//     L.marker(p, { icon: arrowIcon, interactive: false }).addTo(map);
+//   }
+
+//   routeSegments.forEach(addArrowOnSegment);
+
+  // ========= 6. SCROLL → MAP SYNC =========
+  const sections = Array.from(document.querySelectorAll(".itinerary-item"));
+  let activeIndex = 0;
+  let isProgrammaticScroll = false;
+
+  function setActiveStop(index, fromScroll = true) {
+    if (index < 0 || index >= stops.length) return;
+    if (index === activeIndex && fromScroll) return;
+
+    activeIndex = index;
+
+    sections.forEach((el, i) => el.classList.toggle("active", i === index));
+
+    markers.forEach((m, i) => {
+      m.setStyle({
+        color: i === index ? activeColor : inactiveColor,
+        fillColor: i === index ? activeColor : inactiveColor,
+      });
+    });
+
+    map.flyTo(stops[index].coords, 3, {
+      animate: true,
+      duration: 0.8,
+    });
+  }
+
+  function handleScroll() {
+    if (isProgrammaticScroll) return;
+
+    const guidelineOffset = 100;
+    const scrollPos = window.scrollY + guidelineOffset + 1;
+
+    let newIndex = 0;
+    for (let i = 0; i < sections.length; i++) {
+      const top = sections[i].offsetTop;
+      if (top <= scrollPos) {
+        newIndex = i;
+      } else {
+        break;
+      }
+    }
+
+    if (newIndex !== activeIndex) {
+      setActiveStop(newIndex);
+    }
+  }
+
+  window.addEventListener("scroll", handleScroll);
+  handleScroll();
+
+  // ========= 7. Click on a card → center that stop =========
+  sections.forEach((section, idx) => {
+    section.addEventListener("click", () => {
+      isProgrammaticScroll = true;
+      setActiveStop(idx, false);
+      section.scrollIntoView({ behavior: "smooth", block: "start" });
+      setTimeout(() => (isProgrammaticScroll = false), 700);
+    });
+  });
+</script>
+</body>
+</html>
